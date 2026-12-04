@@ -1,9 +1,9 @@
 {
   "sourceRepository": "AVI-Wavey/PublicInterface",
-  "sourceCommit": "c34f951b0245e990c3b151363ab6b20e5413b668",
+  "sourceCommit": "c490996e207cad57f3093a0e4651ca0e83d611b5",
   "sourceRef": "main",
-  "workflowRun": "https://github.com/AVI-Wavey/PublicInterface/actions/runs/47282642595",
+  "workflowRun": "https://github.com/AVI-Wavey/PublicInterface/actions/runs/47285650851",
   "artifactDirectory": "dist",
-  "publishedAt": "2026-12-04T06:39:00Z",
+  "publishedAt": "2026-12-04T07:02:20Z",
   "contents": "Compiled public website with the shared TrueMarkGate backend preserved"
 }
