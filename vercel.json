@@ -103,6 +103,10 @@
       "dest": "/api/notes.ts?route=$1"
     },
     {
+      "src": "/api/asset-catalogue",
+      "dest": "/api/asset-preview.ts?catalogue=1"
+    },
+    {
       "src": "/api/directory-session/(.*)",
       "dest": "/api/directory-session.ts?route=$1"
     },
