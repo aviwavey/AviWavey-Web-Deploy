@@ -7,12 +7,13 @@ import { SignJWT, jwtVerify } from "jose";
 import { AccountService } from "../src/account-service.js";
 import { loadConfig } from "../src/config.js";
 import { ContactVerificationService } from "../src/contact-verification.js";
-import { parseProduct, publicAuthError, validatedReturnPath } from "../src/http-contract.js";
+import { parseProduct, authFailureResponse, validatedReturnPath } from "../src/http-contract.js";
 import { NeonIdentityRepository } from "../src/neon-repository.js";
 import { appleAuthorizationUrl, exchangeAppleCode, exchangeGoogleCode, googleAuthorizationUrl } from "../src/oauth.js";
 import { ScryptPasswordHasher } from "../src/passwords.js";
 import { cookieValue, cookieValues, DatabaseSessionIssuer } from "../src/sessions.js";
 import { profileComplete } from "../src/domain.js";
+import { readSessionPicture } from "../src/SessionPicture.mjs";
 import { AccountSettingsService } from "../src/account-settings.js";
 
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
@@ -246,9 +247,9 @@ export default async function handler(request: IncomingMessage, response: Server
       const user = await identities.findUserById(authenticated.userId);
       if (!user || user.status !== "active") return json(response, 200, { authenticated: false });
       const completed = profileComplete(user);
-      const publicSettings = await settings.read(authenticated.userId).catch(() => undefined);
+      const picture = await readSessionPicture(sql, authenticated.userId, user.profilePictureKey);
       const signIn=await readSignInContext();
-      return json(response, 200, { authenticated: true, accountId: authenticated.userId, signInMethod: signIn?.signInMethod, providerPicture: signIn?.providerPicture, profileComplete: completed, name: [user.firstName, user.lastName].filter(Boolean).join(" "), email: user.primaryEmail, picture: publicSettings?.public.profilePicture || user.profilePictureKey, memberships: user.memberships, assurance: user.assurance, moduleAccess: moduleAccess(user,process.env) });
+      return json(response, 200, { authenticated: true, accountId: authenticated.userId, signInMethod: signIn?.signInMethod, providerPicture: signIn?.providerPicture, profileComplete: completed, name: [user.firstName, user.lastName].filter(Boolean).join(" "), email: user.primaryEmail, picture, memberships: user.memberships, assurance: user.assurance, moduleAccess: moduleAccess(user,process.env) });
     }
 
     if(requestUrl.pathname.endsWith('/creative-profile')&&['GET','POST'].includes(request.method||'')){
@@ -336,16 +337,13 @@ export default async function handler(request: IncomingMessage, response: Server
     }
     return json(response, 404, { code: "AUTH_ROUTE_NOT_FOUND", message: "This authentication route is not available." });
   } catch (error) {
-    const callbackUrl=new URL(request.url||'/','https://aviwavey.com');
-    if(callbackUrl.pathname.endsWith('/callback')||callbackUrl.searchParams.get('path')==='callback'){
-      response.statusCode=303;response.setHeader('Cache-Control','no-store');
-      response.setHeader('Location','/home?authError=retry');return response.end();
+    const failure = authFailureResponse(error, request.url ?? "/", randomUUID(), request.method);
+    console.warn(JSON.stringify(failure.diagnostic));
+    if (failure.location) {
+      response.statusCode = failure.status;
+      for (const [name, value] of Object.entries(failure.headers)) response.setHeader(name, value);
+      return response.end();
     }
-    const configurationError = error instanceof Error && error.message.startsWith("Missing required configuration:");
-    if (!configurationError) {
-      const publicError = publicAuthError(error);
-      if (publicError.body.code !== "AUTHENTICATION_FAILED" || publicError.status !== 401) return json(response, publicError.status, publicError.body);
-    }
-    return json(response, configurationError || (request.method==="GET" && (request.url||"").includes("session")) ? 503 : 401, { code: configurationError ? "SERVICE_NOT_CONFIGURED" : "AUTHENTICATION_FAILED", message: configurationError ? "TrueMarkGate is awaiting secure deployment configuration." : "We could not complete that sign-in request." });
+    return json(response, failure.status, failure.body, failure.headers);
   }
 }

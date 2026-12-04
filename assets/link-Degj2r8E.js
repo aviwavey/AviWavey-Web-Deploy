@@ -1,0 +1,1 @@
+import{a as s,l as o}from"./DashboardLayout-B4MErEkI.js";import{m}from"./PaymentPortal-CA0EO3S0.js";function r({href:t,...a}){return/^https?:/.test(t)?s.jsx("a",{href:t,...a}):s.jsx(o,{to:m(t),...a})}export{r as P};
